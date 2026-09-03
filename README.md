@@ -1,6 +1,6 @@
 # README file
 
-The `R` scripts in this repository can be used to reproduce the simulation results in *Hidden Markov models for state-specific hub networks* by L. Merlo, A. Khalili, L. Petrella, B. Foroni, and N. Salvati (202X). 
+The `R` scripts in this repository can be used to reproduce the results in *Hidden Markov models for state-specific hub networks* by L. Merlo, A. Khalili, L. Petrella, B. Foroni, and N. Salvati (202X). 
 
 Due to data licensing restrictions, this repository does not allow full replication of all empirical results. This folder allows to replicate the results for a subset of the indices: cryptocurrencies, stock indices, commodities, and exchange rates. The `df_woMSCI_1725.RData` file contains the publicly available time series used in the analysis. Data from Datastream (MSCI indices) are proprietary and cannot be redistributed. 
 Conversely, the results of the simulation studies contained in the Supplementary Materials of the work can be replicated following the instructions below.
