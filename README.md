@@ -19,29 +19,14 @@ Some portions of the code have been parallelized using the following packages:
 
 
 ## Script description
-The simulatons
-### MainFunctions.R
-This code contains the functions to run the `R` scripts in this repository. The main functions are: 
+The functions needed for the simulation study are collected in the following four separate scripts:
+-    `Workhorse_3.R`
+-    `EM_fun.R`
+-    `EM_fun_penmu.R`   # the functions em.glasso.penmu, mstep_mu_ridge, mstep_mu_lasso are defined here
+-    `Workhorse_penmu.R`
 
-source("Workhorse_3.R")
-source("EM_fun.R")
-source("EM_fun_penmu.R")    # definisce em.glasso.penmu, mstep_mu_ridge, mstep_mu_lasso
-source("Workhorse_penmu.R")
+The main `Main3_HM_penmu.R` script allows to reproduce the results of the simulation study.
 
--    `hsmm.multi.gen` allows to simulate data from the proposed nonparanormal hidden Semi-Markov graphical model.
--    `EM_HSMM` contains the EM algorithm to fit the model for a given number of hidden states and value of the Lasso regularization parameter.
--    `boot.hsmm.multi.gen` allows to sample from a fitted nonparanormal model (used for parametric bootstrap).
-
-### Simulations
-The `Main3_HM_penmu.R` script allows to reproduce the results of our simulation study:
-
-
-
-
--    `run_sim` and `run_sim_3K` contain the code to run all the considered scenarios in our simulation study with 2 and 3 hidden states.
--    `run_sim_glasso` and `run_sim_glasso_3K` contain the code to fit the hidden Markov Normal graphical model of Städler and Mukherjee (2013) for all the considered scenarios in our simulation study with 2 and 3 hidden states. The EM algorithm to implement this model can be found in the script `em_glasso`.
--    `run_sim_bootstrap` and `run_sim_bootstrap_3K` contain the code to obtain the confidence interval coverage based on parametric bootstrap, with 2 and 3 hidden states.
--    `tab_sim` reproduces the tables in the Supplementary Materials summarizing the results.
 
 ### Empirical application
 -    `emp_analysis_2025` allows to implement the procedure for selecting simultaneously the number of latent states and the optimal value of the Lasso regularization parameter using the ICL. This script yields the final model with 3 states, and can be used to reproduce Figure 1 in the manuscript.
