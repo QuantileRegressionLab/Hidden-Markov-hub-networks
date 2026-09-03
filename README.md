@@ -32,4 +32,5 @@ The main `Main3_HM_penmu.R` script allows to reproduce the results of the simula
 
 
 ### Empirical application
-The file `post_exchange_rates.rds` contains the post-processed dataset for the empirical analysis.
+The file `post_exchange_rates.rds` contains the post-processed dataset for the empirical analysis. 
+It includes daily log-returns for 55 currencies from "2021-01-01" to "2025-12-31" (1303 observations).
