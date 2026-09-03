@@ -1,27 +1,27 @@
 # ==============================================================================
 # EM_fun_penmu.R
 # ==============================================================================
-# SCOPO   : Algoritmo PEM con penalizzazione sul vettore delle medie µ nell'M-step.
-# DIPENDE : sumdiffabs(), l.forward(), l.backward() definite in EM_fun.R
-#           (questo file va caricato DOPO EM_fun.R con source())
+# PURPOSE    : PEM algorithm with penalization on the mean vector µ in the M-step.
+# DEPENDS ON : sumdiffabs(), l.forward(), l.backward() defined in EM_fun.R
+#              (this file must be loaded AFTER EM_fun.R using source())
 #
-# PENALITÀ SU µ
-#   - Ridge (L2) : per mu_type %in% c("constant", "variable", "sparse&var")
-#       soluzione chiusa:  µ_k = (ν_k Θ_k + 2λ_µ I)^{-1} ν_k Θ_k ȳ_k
-#       dove ν_k = Σ_t γ̂_t(k),  ȳ_k = media pesata delle osservazioni.
-#       Quando λ_µ = 0  →  coincide esattamente con l'update non penalizzato.
+# PENALTY ON µ
+#   - Ridge (L2) : for mu_type %in% c("constant", "variable", "sparse&var")
+#       closed-form solution: µ_k = (ν_k Θ_k + 2λ_µ I)^{-1} ν_k Θ_k ȳ_k
+#       where ν_k = Σ_t γ̂_t(k), ȳ_k = weighted mean of the observations.
+#       When λ_µ = 0  →  matches the unpenalized update exactly.
 #
-#   - Lasso (L1) : per mu_type == "sparse"
-#       coordinate descent su µ_kj:
+#   - Lasso (L1) : for mu_type == "sparse"
+#       coordinate descent on µ_kj:
 #         µ_kj = S( ȳ_kj - Σ_{ℓ≠j} [Θ_k]_{jℓ}/[Θ_k]_{jj} (µ_kℓ - ȳ_kℓ),
 #                   λ_µ / (ν_k [Θ_k]_{jj}) )
-#       dove S(z,τ) = sign(z) max(|z|−τ, 0) è il soft-threshold.
+#       where S(z,τ) = sign(z) max(|z|−τ, 0) is the soft-thresholding operator.
 #
-# PARAMETRI NUOVI rispetto a em.glasso():
-#   lambda_mu  : scalare >= 0    (penalità su µ; 0 = nessuna penalità)
-#   mu_type    : stringa         ("constant","variable","sparse","sparse&var")
-#   cd_tol     : tolleranza per il coordinate descent Lasso (default 1e-6)
-#   cd_maxit   : iterazioni max coordinate descent (default 200)
+# NEW PARAMETERS compared to em.glasso():
+#   lambda_mu  : scalar >= 0    (penalty on µ; 0 = no penalty)
+#   mu_type    : string         ("constant","variable","sparse","sparse&var")
+#   cd_tol     : tolerance for Lasso coordinate descent (default 1e-6)
+#   cd_maxit   : max iterations for coordinate descent (default 200)
 # ==============================================================================
 
 
@@ -32,10 +32,10 @@ soft_thresh <- function(z, tau) sign(z) * pmax(abs(z) - tau, 0)
 
 
 # ------------------------------------------------------------------------------
-# M-step Ridge per µ_k  (soluzione chiusa)
-#   mu_wls : media pesata (vettore p)  — warm start e target senza penalità
-#   Theta_k: stima corrente di Θ_k (p x p)
-#   nu_k   : peso effettivo = sum(gamma_hat[k, ])
+# Ridge M-step for µ_k  (closed-form solution)
+#   mu_wls : weighted mean (vector p)  — warm start and target without penalty
+#   Theta_k: current estimate of Θ_k (p x p)
+#   nu_k   : effective weight = sum(gamma_hat[k, ])
 #   lam    : lambda_mu
 # ------------------------------------------------------------------------------
 mstep_mu_ridge <- function(mu_wls, Theta_k, nu_k, lam) {
@@ -48,25 +48,22 @@ mstep_mu_ridge <- function(mu_wls, Theta_k, nu_k, lam) {
 
 
 # ------------------------------------------------------------------------------
-# M-step Lasso per µ_k  (coordinate descent)
-#   mu_wls : media pesata (warm start)
-#   Theta_k: stima corrente di Θ_k (p x p)
-#   nu_k   : peso effettivo
+# M-step Lasso for µ_k  (coordinate descent)
+#   mu_wls : weighted mean (warm start)
+#   Theta_k: current estimate of Θ_k (p x p)
+#   nu_k   : effective weight
 #   lam    : lambda_mu
-#   tol, maxit : criteri di stop CD
+#   tol, maxit : CD stopping criteria
 # ------------------------------------------------------------------------------
 mstep_mu_lasso <- function(N, mu_wls, Theta_k, nu_k, w_mu_k, lam, tol = 1e-6, maxit = 200) {
   if (lam == 0) return(mu_wls)
   p      <- length(mu_wls)
   mu_cur <- mu_wls           # warm start
-  diag_T <- diag(Theta_k)   # vettore diagonale (riusato ad ogni passo)
+  diag_T <- diag(Theta_k)   # diagonal vector
 
   for (iter in seq_len(maxit)) {
     mu_old <- mu_cur
     for (j in seq_len(p)) {
-      # Partial residual: ȳ_j aggiustato per le componenti ≠ j già aggiornate.
-      # Deriva dall'annullamento del gradiente del termine quadratico in µ_j
-      # tenendo fissi µ_{-j}, poi applicando il soft-threshold per la penalità L1.
       off_j      <- Theta_k[j, -j]
       partial_res <- mu_wls[j] -
         sum(off_j * (mu_cur[-j] - mu_wls[-j])) / diag_T[j]
@@ -105,7 +102,6 @@ em.glasso.penmu <- function(
     traceEM     = FALSE
 ) {
 
-  # Tipo di penalità su µ: Lasso solo per "sparse", Ridge per tutto il resto
   use_lasso  <- mu_type %in% c("sparse", "sparse&var")
 
   start_time <- Sys.time()
@@ -121,7 +117,7 @@ em.glasso.penmu <- function(
     t.iter <- t.iter + 1
 
     # ----------------------------------------------------------------
-    # Stabilizzazione di Sigma (autovalori minimi a 1e-4)
+    # Stabilizing Sigma (mimimum eigenvalues at 1e-4)
     # ----------------------------------------------------------------
     for (j in seq_len(K)) {
       eigs       <- eigen(Sigma[[j]], symmetric = TRUE)
