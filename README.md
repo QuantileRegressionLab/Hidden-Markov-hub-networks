@@ -24,6 +24,8 @@ The functions needed for the simulation study are collected in the following fou
 -    `EM_fun.R`
 -    `EM_fun_penmu.R`   # the functions em.glasso.penmu, mstep_mu_ridge, mstep_mu_lasso are defined here
 -    `Workhorse_penmu.R`
+-    `utils.R` # plot the generated true graphs
+A detailed description of their content is included at the beginning of each file. 
 
 The main `Main3_HM_penmu.R` script allows to reproduce the results of the simulation study.
 `param_grid2.rds` and `param_grid3K.rds` collect the combination of sample size (n) and graph dimension (p) considered in the manuscript two and need to be in the same working directory.
