@@ -1,13 +1,13 @@
 # ==============================================================================
 # Workhorse_penmu.R
 # ==============================================================================
-# SCOPO  : Aggiunge glassoK_penmu(), wrapper di glassoK() che passa lambda_mu
-#          e mu_type a em.glasso.penmu().
-#          Tutte le altre funzioni (simulate_scenario_i, weightMat, ecc.)
-#          restano in Workhorse_3.R e vanno caricate insieme a questo file.
-# DIPENDE: Workhorse_3.R  (per glassoK, weightMat, ecc.)
-#          EM_fun.R        (per sumdiffabs, l.forward, l.backward)
-#          EM_fun_penmu.R  (per em.glasso.penmu)
+# PURPOSE   : Adds glassoK_penmu(), a wrapper for glassoK() that passes lambda_mu
+#             and mu_type to em.glasso.penmu().
+#             All other functions (simulate_scenario_i, weightMat, etc.)
+#             remain in Workhorse_3.R and must be loaded along with this file.
+# DEPENDS ON: Workhorse_3.R  (for glassoK, weightMat, etc.)
+#             EM_fun.R       (for sumdiffabs, l.forward, l.backward)
+#             EM_fun_penmu.R (for em.glasso.penmu)
 # ==============================================================================
 
 glassoK_penmu <- function(
@@ -27,7 +27,7 @@ glassoK_penmu <- function(
     traceEM    = TRUE
 ) {
 
-  # -- Inizializzazione identica a glassoK() --------------------------------
+  # -- Initialization identical to glassoK() --------------------------------
   delta.s <- runif(K)
   delta.s <- delta.s / sum(delta.s)
   Sigma.s <- Theta.s <- replicate(K, matrix(0, p, p), simplify = FALSE)
@@ -38,7 +38,6 @@ glassoK_penmu <- function(
   repeat {
     lk      <- kmeans(X, K, nstart = 50)
     # lk      <- pam(X, K, nstart = 50)
-    # lk$cluster <- sample(K, n, replace = T)
     hmm_init <- markovchainFit(lk$cluster)
     delta.s  <- rep(0, K)
     delta.s[lk$cluster[1]] <- 1
@@ -56,7 +55,7 @@ glassoK_penmu <- function(
     Theta.s[[j]] <- solve(Sigma.s[[j]] + diag(1e-3, p))
   }
 
-  # -- Chiama em.glasso.penmu() invece di em.glasso() ----------------------
+  # -- Call em.glasso.penmu() instead of em.glasso() ------------------------
   out <- em.glasso.penmu(
     Y          = X,
     K          = K,
