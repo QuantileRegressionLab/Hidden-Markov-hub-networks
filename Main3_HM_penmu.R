@@ -1,17 +1,17 @@
 # ==============================================================================
 # Main3_HM_penmu.R
 # ==============================================================================
-# SCOPO   : Simulazioni HMM con penalizzazione su µ nell'M-step.
-#           Estende Main3_HM_rev.R aggiungendo:
-#             - selezione congiunta di (rho, lambda_mu) via BIC su griglia 2D
-#             - supporto ai quattro mu_type ("constant","variable","sparse","sparse&var")
-#             - tracciatura del lambda_mu selezionato negli output
+# PURPOSE : HMM simulations with penalization on µ in the M-step.
+#           Extends Main3_HM_rev.R by adding:
+#             - joint selection of (rho, lambda_mu) via BIC on a 2D grid
+#             - support for the four mu_types ("constant", "variable", "sparse", "sparse&var")
+#             - tracking of the selected lambda_mu in the outputs
 #
-# INPUT   : param_grid.rds / param_grid3K.rds  (identici a without_mu_est)
+# INPUT   : param_grid.rds / param_grid3K.rds  (identical to without_mu_est)
 # OUTPUT  : SimHM_penmu_{K}K{Scenario}_Sim{B}mu{centers}_{mu_type}.xlsx
-#           results_penmu_*.RData  (uno per combinazione di parametri)
+#           results_penmu_*.RData  (one for each parameter combination)
 #
-# DIPENDE : Workhorse_3.R, Workhorse_penmu.R, EM_fun.R, EM_fun_penmu.R
+# DEPENDS : Workhorse_3.R, Workhorse_penmu.R, EM_fun.R, EM_fun_penmu.R
 # ==============================================================================
 
 rm(list = ls())
@@ -20,15 +20,16 @@ Sys.setenv(OPENBLAS_NUM_THREADS = 1)
 Sys.setenv(MKL_NUM_THREADS      = 1)
 Sys.setenv(OMP_NUM_THREADS      = 1)
 
-lib   <- "/media/luca-merlo/Windows/LUCA/Ricerca R/Abbas khalili/Abbas_BF/Abbas/HMhubs/Scripts/sim/principal/no_high_dim/with_mu_est/"
+# set working directory
+lib   <- "..."
 setwd(lib)
 repos <- "http://cran.uk.r-project.org"
 .libPaths(c(.libPaths(), lib))
 
 source("Workhorse_3.R")
 source("EM_fun.R")
-source("EM_fun_penmu.R")    # definisce em.glasso.penmu, mstep_mu_ridge, mstep_mu_lasso
-source("Workhorse_penmu.R") # definisce glassoK_penmu
+source("EM_fun_penmu.R")    # defines em.glasso.penmu, mstep_mu_ridge, mstep_mu_lasso
+source("Workhorse_penmu.R") # defines glassoK_penmu
 
 library(Matrix)
 library(MASS)
@@ -64,15 +65,15 @@ invisible(parallel::clusterEvalQ(
 ))
 
 # ==============================================================================
-# SCENARIO SETTINGS  —  modificare qui prima di ogni run
+# SCENARIO SETTINGS  —  modify here before each run
 # ==============================================================================
 
-Scenario <- "Scen1"   # "Scen1" o "Scen2"
-K       <- 3
+Scenario <- "Scen1"   # "Scen1" or "Scen2"
+K       <- 2 # 2 or 3
 mu_type <- "sparse"   # "constant" | "variable" | "sparse" | "sparse&var"
 sep <- "high" # "low" | "high"
 sep_deg <- ifelse(sep == "low", 0.25, 1)
-iterMax = 1e2
+iterMax = 3e2
 
 
 if (Scenario == "Scen1") {
@@ -99,20 +100,18 @@ param_grid <- if (K == 2) readRDS("param_grid.rds") else readRDS("param_grid3K.r
 # LAMBDA GRIDS
 # ==============================================================================
 
-B        <- 20 #  50
-nlambda  <- 25 #  30   # griglia rho  (ridotta rispetto a Main3_HM_rev per la 2D)
-nlambda_mu <- 6 # 10  # griglia lambda_mu
+B        <- 100 
+nlambda  <- 25 # rho grid
+nlambda_mu <- 6 # lambda_mu grid
 
-# Griglia rho: stessa logica di Main3_HM_rev
+# Rho grid: same logic as Main3_HM_rev
 lambda_rho <- exp(seq(log(1), log(200), length.out = nlambda))
 
-# Griglia lambda_mu: range ragionevole da 0 (nessuna penalità) a valori moderati.
-# 0 è incluso per permettere al BIC di scegliere "nessuna penalità" se opportuno.
+# Lambda_mu grid
 lambda_mu_grid <- exp(seq(log(0.5), log(10), length.out = nlambda_mu))
-# lambda_mu_grid <- c(0, exp(seq(log(0.01), log(10), length.out = nlambda_mu - 1)))
 
 # ==============================================================================
-# HELPER FUNCTIONS  (identiche a Main3_HM_rev.R)
+# HELPER FUNCTIONS  (identical to Main3_HM_rev.R)
 # ==============================================================================
 
 rmse_mu_by_state <- function(Mu_true, Mu_hat) {
@@ -127,7 +126,7 @@ assign_states_to_centers <- function(mu_hat, centers) {
 
 # ==============================================================================
 # fit_and_select_penmu()
-# Ottimizzazione congiunta su griglia 2D (rho x lambda_mu) via BIC.
+# Joint optimization on a 2D grid (rho x lambda_mu) via BIC.
 # ==============================================================================
 fit_and_select_penmu <- function(
     K, n, p, X,
@@ -146,7 +145,7 @@ fit_and_select_penmu <- function(
   nl   <- length(lambda_adj)
   nlm  <- length(lambda_mu_vec)
 
-  # Griglia 2D: tutte le combinazioni (rho, lambda_mu)
+  # 2D Grid: all combinations of (rho, lambda_mu)
   grid <- expand.grid(rho_idx = seq_len(nl), lmu_idx = seq_len(nlm))
 
   fits <- lapply(seq_len(nrow(grid)), function(g) {
@@ -170,7 +169,7 @@ fit_and_select_penmu <- function(
   best_idx <- which.min(bic_vec)
   best     <- fits[[best_idx]]
 
-  # Diagnostico: BIC al bordo della griglia rho?
+  # Diagnostic: is BIC at the boundary of the rho grid?
   best_rho_idx <- grid$rho_idx[best_idx]
   at_boundary  <- as.integer(best_rho_idx == 1 || best_rho_idx == nl)
 
@@ -204,7 +203,7 @@ wb <- createWorkbook()
 # ==============================================================================
 # MAIN LOOP
 # ==============================================================================
-grid_rows <- c(1:4, 11:14)
+grid_rows <- 1:nrow(param_grid) # all rows of param_grid. This can be set by the user if interested to specific combinations of n, p and hubs
 for (i in grid_rows) {
   
   print(i)
@@ -218,10 +217,10 @@ for (i in grid_rows) {
 
   out <- foreach(b = seq_len(B)) %dopar% {
 
-    set.seed(8693)  # struttura grafo: stessa per tutte le repliche
+    set.seed(8693)  # graph structure: same across all replications
 
     # ----------------------------------------------------------------
-    # Costruzione Mu_true
+    # Construction of Mu_true
     # ----------------------------------------------------------------
     Mu_true <- switch(
       mu_type,
@@ -255,7 +254,7 @@ for (i in grid_rows) {
     Mu_true <- Mu_true[order(centers), , drop = FALSE]
 
     # ----------------------------------------------------------------
-    # Strutture grafiche vere
+    # True graph structures
     # ----------------------------------------------------------------
     scen_list  <- lapply(seq_len(K), function(k)
       simulate_scenario_i(p, nhubs[k], hub_prob, non_hub_prob))
@@ -266,7 +265,7 @@ for (i in grid_rows) {
     Sigma_true <- lapply(seq_len(K), function(k) solve(Theta_true[[k]]))
 
     # ----------------------------------------------------------------
-    # Simulazione catena di Markov + dati
+    # Simulation of Markov chain + data
     # ----------------------------------------------------------------
     set.seed(b)
     print(b)
@@ -302,7 +301,7 @@ for (i in grid_rows) {
     }
 
     # ----------------------------------------------------------------
-    # Fit con penalizzazione su µ (griglia 2D rho x lambda_mu)
+    # Fit with penalization on µ (2D grid: rho x lambda_mu)
     # ----------------------------------------------------------------
     glasso_fit <- fit_and_select_penmu(
       K, n, p, X,
@@ -351,7 +350,7 @@ for (i in grid_rows) {
       mu_glasso          = glasso_fit$mu,
       mu_ada_glasso      = ada_glasso_fit$mu,
       mu_hw_glasso       = hw_glasso_fit$mu,
-      # lambda_mu selezionato dal BIC per ogni metodo
+      # lambda_mu selected by BIC for each method
       lmu_glasso         = glasso_fit$best_lambda_mu,
       lmu_ada_glasso     = ada_glasso_fit$best_lambda_mu,
       lmu_hw_glasso      = hw_glasso_fit$best_lambda_mu,
@@ -366,10 +365,10 @@ for (i in grid_rows) {
       iterations_ada_glasso  = ada_glasso_fit$iterations,
       iterations_hw_glasso  = hw_glasso_fit$iterations
     )
-  } # fine foreach
+  } # end foreach
 
   # ==========================================================================
-  # PERFORMANCE EVALUATION  (identica a Main3_HM_rev.R)
+  # PERFORMANCE EVALUATION  (identical to Main3_HM_rev.R)
   # ==========================================================================
 
   methods      <- c("glasso", "ada_glasso", "hw_glasso")
@@ -383,7 +382,7 @@ for (i in grid_rows) {
   mu_res <- array(NA, dim = c(B, K, length(methods)),
                   dimnames = list(NULL, NULL, methods))
 
-  # Array aggiuntivo: lambda_mu selezionato per ogni replica e metodo
+  # Additional array: selected lambda_mu for each replication and method
   lmu_res <- timetot_res <- iterations_res <- array(NA, dim = c(B, length(methods)),
                    dimnames = list(NULL, methods))
   
@@ -394,15 +393,7 @@ for (i in grid_rows) {
       out[[b]][[paste0("mu_", methods[m])]] <- out[[b]][[paste0("mu_", methods[m])]][state_order,]
       out[[b]][[paste0("Theta_", methods[m])]] <- out[[b]][[paste0("Theta_", methods[m])]][state_order]
     }
-  }
-  
-  
-  # state_order  <- assign_states_to_centers(best$mu, centers)
-  # Theta_ord    <- best$Theta[state_order]
-  # gamma_ord    <- best$gamma[state_order, state_order]
-  # mu_ord       <- best$mu[state_order, , drop = FALSE]
-  # rownames(mu_ord) <- paste0("k", seq_len(K))
-  
+  }  
 
   for (b in seq_len(B)) {
     for (k in seq_len(K)) {
@@ -425,8 +416,8 @@ for (i in grid_rows) {
       mu_hat        <- out[[b]][[paste0("mu_", methods[m])]]
       mu_res[b, , m] <- rmse_mu_by_state(Mu_true_b, mu_hat)
       lmu_res[b, m]  <- out[[b]][[paste0("lmu_", methods[m])]]
-      # timetot_res[b, m]  <- out[[b]][[paste0("timetot_", methods[m])]]
-      # iterations_res[b, m]  <- out[[b]][[paste0("iterations_", methods[m])]]
+      timetot_res[b, m]  <- out[[b]][[paste0("timetot_", methods[m])]]
+      iterations_res[b, m]  <- out[[b]][[paste0("iterations_", methods[m])]]
     }
   }
 
@@ -452,7 +443,7 @@ for (i in grid_rows) {
     nrow = nrow(med_mu), byrow = FALSE)
   colnames(final_res_mu) <- colnames(med_mu)
 
-  # Summary lambda_mu selezionato
+  # Selected lambda_mu summary
   med_lmu <- apply(lmu_res, 2, median)
   q10_lmu <- apply(lmu_res, 2, quantile, probs = 0.1)
   q90_lmu <- apply(lmu_res, 2, quantile, probs = 0.9)
@@ -461,7 +452,7 @@ for (i in grid_rows) {
     nrow = 1)
   colnames(final_lmu) <- methods
   
-  # Summary tempo e iterazioni per l'EM
+  # Summary of time and iterations for EM
   med_timetot <- apply(timetot_res, 2, median)
   q10_timetot <- apply(timetot_res, 2, quantile, probs = 0.1)
   q90_timetot <- apply(timetot_res, 2, quantile, probs = 0.9)
@@ -470,7 +461,7 @@ for (i in grid_rows) {
     nrow = 1)
   colnames(final_timetot) <- methods
   
-  # Summary iterazioni per l'EM
+  # Summary of iterations for EM
   med_iterations <- apply(iterations_res, 2, median)
   q10_iterations <- apply(iterations_res, 2, quantile, probs = 0.1)
   q90_iterations <- apply(iterations_res, 2, quantile, probs = 0.9)
@@ -508,7 +499,7 @@ for (i in grid_rows) {
             startCol = mu_col_start, startRow = 2,
             colNames = TRUE, rowNames = TRUE)
 
-  # Riga extra: lambda_mu selezionato dal BIC
+  # Extra row: selected lambda_mu by BIC
   lmu_col_start <- mu_col_start
   lmu_row_start <- K + 5
   writeData(wb, ws_name, "Selected lambda_mu - Median (q10, q90)",
@@ -530,7 +521,7 @@ for (i in grid_rows) {
     "mu", centr_str, "_", mu_type, ".RData"
   ))
 
-} # fine loop param_grid
+} # end loop param_grid
 
 # ==============================================================================
 # SAVE WORKBOOK
@@ -575,9 +566,8 @@ cat(latex_code)
 #####################
 #####################
 # Plot the true networks
-lib   <- "/media/luca-merlo/Windows/LUCA/Ricerca R/Abbas khalili/Abbas_BF/Abbas/HMhubs/Scripts/sim/principal/no_high_dim/with_mu_est/"
 setwd(lib)
-source("/media/luca-merlo/Windows/LUCA/Ricerca R/Abbas khalili/Abbas_BF/Abbas/HMhubs/Scripts/real_data/utils.R")
+source("utils.R")
 
 library(igraph)
 library(qgraph)
@@ -594,13 +584,12 @@ for (k in seq_len(K)) {
   edgecolor <- sapply(1:nrow(e), function(i) any(hub_nodes[[k]] %in% e[i,]))
   edgecolor <- ifelse(edgecolor == T, "#AA4499", "#000000")
 
-  postscript(paste0("sim_graph_p", p,  "_nhub", nhubs_str, "_", Scenario, "_k", k, ".eps"), width = 1010, height = 1010) # , width = 980, height = 1010
+  postscript(paste0("sim_graph_p", p,  "_nhub", nhubs_str, "_", Scenario, "_k", k, ".eps"), width = 1010, height = 1010)
   qgraph(df.e, 
          mar = c(1, 1, 1, 1),
          layout = "spring",
          fade = F,
          directed = F,
-         # labels = labels_fig,
          label.cex = 1,
          label.color = 'black',
          label.prop = 1.6,
@@ -611,7 +600,6 @@ for (k in seq_len(K)) {
          groups = list("Hubs" = hub_nodes[[k]]),
          color = "#FFB000",
          edge.color = edgecolor
-         # nodeNames = labels_fig
   )
   dev.off()
 }
