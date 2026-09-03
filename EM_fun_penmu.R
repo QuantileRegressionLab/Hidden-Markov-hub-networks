@@ -78,8 +78,8 @@ mstep_mu_lasso <- function(N, mu_wls, Theta_k, nu_k, w_mu_k, lam, tol = 1e-6, ma
 
 # ==============================================================================
 # em.glasso.penmu()
-# Drop-in replacement di em.glasso() con penalità su µ.
-# Tutti gli argomenti originali sono mantenuti identici; i nuovi sono
+# Drop-in replacement for em.glasso() with penalty on µ.
+# All original arguments are kept identical; the new ones are
 # lambda_mu, mu_type, cd_tol, cd_maxit.
 # ==============================================================================
 em.glasso.penmu <- function(
@@ -126,7 +126,7 @@ em.glasso.penmu <- function(
     }
 
     # ----------------------------------------------------------------
-    # E-step: emissioni, forward-backward, posterior
+    # E-step: emissions, forward-backward, posterior
     # ----------------------------------------------------------------
     emission_probs <- sapply(seq_len(K), function(j)
       mvtnorm::dmvnorm(x = Y, mean = mu[j, ], sigma = Sigma[[j]]))
@@ -168,7 +168,7 @@ em.glasso.penmu <- function(
     gamma.next <- gamma.next / apply(gamma.next, 1, sum)
 
     # ----------------------------------------------------------------
-    # M-step: µ e Sigma/Theta
+    # M-step: µ and Sigma/Theta
     # ----------------------------------------------------------------
     mu.next    <- matrix(NA, nrow = K, ncol = d)
     Sigma.next <- Theta.next <- W.ada <- W.hw <-
@@ -177,13 +177,13 @@ em.glasso.penmu <- function(
 
     for (j in seq_len(K)) {
 
-      nu_j   <- sum(post.hmm[j, ])                       # peso effettivo
-      mu_wls <- colSums(post.hmm[j, ] * Y) / nu_j        # media pesata
+      nu_j   <- sum(post.hmm[j, ])                       # weights
+      mu_wls <- colSums(post.hmm[j, ] * Y) / nu_j        # weighted average
 
-      # -- Aggiornamento µ penalizzato ----------------------------------
+      # -- Penalized µ update ----------------------------------------
       if (lambda_mu > 0) {
-        # Usa Theta[[j]] dell'iterazione corrente come stima di Θ_k.
-        # Al primo passo usa l'inizializzazione da glassoK_penmu().
+        # Uses Theta[[j]] from the current iteration as the estimate of Θ_k.
+        # On the first step, it uses the initialization from glassoK_penmu().
         Theta_cur <- Theta[[j]]
         if (use_lasso) {
           mu.next[j, ] <- mstep_mu_lasso(
@@ -205,11 +205,11 @@ em.glasso.penmu <- function(
           )
         }
       } else {
-        # lambda_mu == 0: comportamento identico a em.glasso()
+        # lambda_mu == 0: behavior identical to em.glasso()
         mu.next[j, ] <- mu_wls
       }
 
-      # -- Sigma pesata (centrata su µ penalizzato) ----------------------
+      # -- Weighted Sigma (with penalized µ) ------------------
       mu_mat         <- matrix(mu.next[j, ], nrow = N, ncol = d, byrow = TRUE)
       Sigma.next[[j]] <- wcrossprod(
         x = Y - mu_mat,
@@ -217,14 +217,14 @@ em.glasso.penmu <- function(
         w = post.hmm[j, ]
       ) / nu_j
 
-      # -- Controllo overfitting ----------------------------------------
+      # -- Overfitting control ----------------------------------------
       if (nu_j < d + floor(0.05 * d)) {
         Theta.next[[j]] <- diag(1, d)
         Sigma.next[[j]] <- diag(1, d)
         next
       }
 
-      # -- M-step Theta (identico a em.glasso) --------------------------
+      # -- M-step Theta (identical to em.glasso) ----------------------
       if (method == "glasso") {
 
         foo <- glasso(
@@ -285,15 +285,15 @@ em.glasso.penmu <- function(
         Theta.next[[j]] <- foo$wi
 
       }
-    } # fine loop su j
+    } # end loop on j
 
     # ----------------------------------------------------------------
-    # Log-likelihood penalizzata su Theta (come in em.glasso)
+    # Penalized log-likelihood on Theta (as in em.glasso)
     # ----------------------------------------------------------------
     llk_pen <- llk - rho * sum(abs(unlist(Theta.next))) - lambda_mu * sum(abs(mu.next))
 
     # ----------------------------------------------------------------
-    # Criterio di convergenza (identico a em.glasso)
+    # Convergence criterion (identical to em.glasso)
     # ----------------------------------------------------------------
     crit_mu <- 0
     crit_Sigma <- 0
@@ -316,7 +316,7 @@ em.glasso.penmu <- function(
     mu         <- mu.next
     llkold_pen <- llk_pen
 
-  } # fine while
+  } # end while
 
   end_time <- Sys.time()
   timetot  <- end_time - start_time
@@ -325,7 +325,7 @@ em.glasso.penmu <- function(
     cat(paste("\nNo convergence after", iterMax, "iterations\n\n"))
 
   # ----------------------------------------------------------------
-  # Criteri informativi (identici a em.glasso)
+  # Information criteria (identical to em.glasso)
   # ----------------------------------------------------------------
   Df <- sapply(seq_len(K), function(j)
     sum(abs(mu[j, ]) > 0) + sum(Theta[[j]][lower.tri(Theta[[j]], diag = TRUE)] != 0))
