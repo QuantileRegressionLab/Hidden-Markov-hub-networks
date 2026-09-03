@@ -27,6 +27,10 @@ The functions needed for the simulation study are collected in the following fou
 
 The main `Main3_HM_penmu.R` script allows to reproduce the results of the simulation study.
 
+param_grid2.rds
+
+param_grid3K.rds
+
 
 ### Empirical application
 -    `emp_analysis_2025` allows to implement the procedure for selecting simultaneously the number of latent states and the optimal value of the Lasso regularization parameter using the ICL. This script yields the final model with 3 states, and can be used to reproduce Figure 1 in the manuscript.
