@@ -26,7 +26,7 @@
 
 
 # ------------------------------------------------------------------------------
-# Soft-threshold (usato dal Lasso CD)
+# Soft-threshold (used by Lasso CD)
 # ------------------------------------------------------------------------------
 soft_thresh <- function(z, tau) sign(z) * pmax(abs(z) - tau, 0)
 
@@ -41,7 +41,7 @@ soft_thresh <- function(z, tau) sign(z) * pmax(abs(z) - tau, 0)
 mstep_mu_ridge <- function(mu_wls, Theta_k, nu_k, lam) {
   if (lam == 0) return(mu_wls)
   p   <- length(mu_wls)
-  A   <- nu_k * Theta_k + 2 * lam * diag(p)  # def. positiva
+  A   <- nu_k * Theta_k + 2 * lam * diag(p)  # positive definite
   rhs <- nu_k * (Theta_k %*% mu_wls)
   as.vector(solve(A, rhs))
 }
@@ -117,7 +117,7 @@ em.glasso.penmu <- function(
     t.iter <- t.iter + 1
 
     # ----------------------------------------------------------------
-    # Stabilizing Sigma (mimimum eigenvalues at 1e-4)
+    # Stabilizing Sigma (minimum eigenvalues at 1e-4)
     # ----------------------------------------------------------------
     for (j in seq_len(K)) {
       eigs       <- eigen(Sigma[[j]], symmetric = TRUE)
